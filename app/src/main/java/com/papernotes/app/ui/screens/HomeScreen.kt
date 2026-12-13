@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.SharedTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,7 +54,6 @@ import com.papernotes.app.ui.theme.paperEntrance
 @Composable
 fun HomeScreen(
     state: AppState,
-    st: SharedTransitionState,
     onOpenSearch: () -> Unit,
     onOpenArchive: () -> Unit,
     onCreate: () -> Unit,
@@ -83,8 +83,8 @@ fun HomeScreen(
                     HeroCard(
                         note = note,
                         motion = motion,
-                        st = st,
                         delayMs = 200,
+                        onBounds = { id, rect -> state.cardBounds[id] = rect },
                         onTap = { state.openDetail(note.id) },
                     )
                 }
@@ -101,9 +101,9 @@ fun HomeScreen(
                     note = note,
                     index = recent.indexOf(note),
                     motion = motion,
-                    st = st,
                     selectionMode = state.selectionMode,
                     isSelected = note.id in state.selected,
+                    onBounds = { id, rect -> state.cardBounds[id] = rect },
                     onTap = {
                         if (state.selectionMode) {
                             if (note.id in state.selected) state.selected.remove(note.id) else state.selected.add(note.id)
@@ -118,7 +118,7 @@ fun HomeScreen(
                     onArchive = { state.archive(note.id) },
                     onDelete = { state.delete(note.id) },
                 )
-                com.papernotes.app.ui.theme.Dimens.cardGap.let { Spacer(Modifier.height(it)) }
+                Spacer(Modifier.height(Dimens.cardGap))
             }
             item {
                 ArchiveEntry(
@@ -273,14 +273,15 @@ private fun SearchPill(onSearch: () -> Unit, motion: MotionPrefs) {
 private fun HeroCard(
     note: Note,
     motion: MotionPrefs,
-    st: SharedTransitionState,
     delayMs: Int,
+    onBounds: (Long, Rect) -> Unit,
     onTap: () -> Unit,
 ) {
     Box(
         Modifier
             .fillMaxWidth()
             .padding(bottom = Dimens.cardGap)
+            .onGloballyPositioned { onBounds(note.id, it.boundsInWindow()) }
             .clip(PaperShapes.hero)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, PaperShapes.hero)

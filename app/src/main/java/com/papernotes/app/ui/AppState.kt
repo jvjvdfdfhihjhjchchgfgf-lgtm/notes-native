@@ -1,10 +1,12 @@
 package com.papernotes.app.ui
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import com.papernotes.app.data.FakeNotes
 import com.papernotes.app.data.Note
 
@@ -20,10 +22,13 @@ sealed interface Screen {
 class AppState {
     var screen: Screen by mutableStateOf(Screen.Home)
     val notes = mutableStateListOf<Note>().apply { addAll(FakeNotes.all) }
-    var selectionMode: Boolean by mutableStateOf(false) = false
+    var selectionMode: Boolean by mutableStateOf(false)
     val selected = mutableStateSetOf<Long>()
     var justDeleted: List<Note> by mutableStateOf(emptyList())
-    var showMotionSettings: Boolean by mutableStateOf(false) = false
+    var showMotionSettings: Boolean by mutableStateOf(false)
+
+    /** 卡片在窗口内的位置，供详情页做纸张 morph（自实现，替代共享元素 API）。 */
+    val cardBounds = mutableStateMapOf<Long, Rect>()
 
     fun openDetail(id: Long) { screen = Screen.Detail(id) }
 

@@ -79,7 +79,7 @@ fun Modifier.paperEntrance(
 ): Modifier = composed {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(delayMs) {
-        if (delayMs > 0 && !motion.reduced) delay(delayMs)
+        if (delayMs > 0 && !motion.reduced) delay(delayMs.toLong())
         anim.animateTo(1f, tween(duration(motionSpec = motion, base = duration)))
     }
     val p = anim.value

@@ -2,8 +2,6 @@ package com.papernotes.app.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.sharedBounds
-import androidx.compose.animation.SharedTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.papernotes.app.data.Note
@@ -45,29 +45,50 @@ import com.papernotes.app.ui.theme.PaperShapes
 import kotlinx.coroutines.delay
 
 /**
- * 详情页：从卡片 bounds 共享变形为整页纸张，标题/段落错峰浮现。
+ * 详情页：纸张从卡片位置 morph 成整页，段落错峰浮现。
  */
 @Composable
 fun NoteDetailScreen(
     state: AppState,
-    st: SharedTransitionState,
     noteId: Long,
     onBack: () -> Unit,
 ) {
     val motion = LocalMotion.current
     val note = state.noteById(noteId) ?: return
     val paragraphs = note.body.split("\n").filter { it.isNotBlank() }
+    val source = state.cardBounds[noteId]
+    val morph = remember { Animatable(if (source != null) 0f else 1f) }
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val lineColor = MaterialTheme.colorScheme.outline
+    LaunchedEffect(Unit) {
+        if (!motion.reduced) morph.animateTo(1f, tween(motion.duration(Motion.HERO))) else morph.snapTo(1f)
+    }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .sharedBounds(
-                sharedTransitionState = st,
-                tag = "note-$noteId",
-                shape = PaperShapes.card,
-                scale = 1f,
-            )
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        // 纸张 morph 层：从卡片 rect 插值到整屏
+        if (source != null) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val t = morph.value
+                val w = size.width
+                val h = size.height
+                val left = source.left + (0f - source.left) * t
+                val top = source.top + (0f - source.top) * t
+                val right = source.right + (w - source.right) * t
+                val bottom = source.bottom + (h - source.bottom) * t
+                drawRect(
+                    color = surfaceColor,
+                    topLeft = Offset(left, top),
+                    size = Size(right - left, bottom - top),
+                )
+                drawRect(
+                    color = lineColor,
+                    topLeft = Offset(left, top),
+                    size = Size(right - left, bottom - top),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }
+
         Column(
             Modifier
                 .fillMaxSize()
@@ -155,12 +176,14 @@ private fun HorizontalRule() {
 private fun ActionRow(note: Note, state: AppState, onBack: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PaperAction(
+            modifier = Modifier.weight(1f),
             text = if (note.pinned) "取消置顶" else "置顶",
             color = if (note.pinned) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
             icon = { PinGlyph(Modifier.size(18.dp), if (note.pinned) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant) },
             onClick = { state.togglePin(note.id) },
         )
         PaperAction(
+            modifier = Modifier.weight(1f),
             text = if (note.archived) "取消归档" else "归档",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             icon = { ArchiveGlyph(Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant) },
@@ -170,6 +193,7 @@ private fun ActionRow(note: Note, state: AppState, onBack: () -> Unit) {
             },
         )
         PaperAction(
+            modifier = Modifier.weight(1f),
             text = "删除",
             color = MaterialTheme.colorScheme.error,
             icon = { TrashGlyph(Modifier.size(18.dp), MaterialTheme.colorScheme.error) },
@@ -180,14 +204,14 @@ private fun ActionRow(note: Note, state: AppState, onBack: () -> Unit) {
 
 @Composable
 private fun PaperAction(
+    modifier: Modifier,
     text: String,
     color: Color,
     icon: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier
-            .weight(1f)
+        modifier
             .clip(PaperShapes.button)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, color.copy(alpha = 0.35f), PaperShapes.button)

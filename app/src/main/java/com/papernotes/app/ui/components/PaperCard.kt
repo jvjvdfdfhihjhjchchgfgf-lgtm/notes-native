@@ -3,8 +3,7 @@ package com.papernotes.app.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.sharedBounds
-import androidx.compose.animation.SharedTransitionState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,14 +54,15 @@ import com.papernotes.app.ui.theme.paperScaleAsState
 import kotlinx.coroutines.launch
 
 /** 首页普通卡片：错峰入场 + 按压缩放 + 左滑露出 置顶/归档/删除 + 长按多选。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteCard(
     note: Note,
     index: Int,
     motion: MotionPrefs,
-    st: SharedTransitionState,
     selectionMode: Boolean,
     isSelected: Boolean,
+    onBounds: (Long, Rect) -> Unit,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onPin: () -> Unit,
@@ -95,14 +97,9 @@ fun NoteCard(
         Modifier
             .fillMaxWidth()
             .height(104.dp)
+            .onGloballyPositioned { onBounds(note.id, it.boundsInWindow()) }
             .paperEntrance(delayMs = index * Dimens.staggerMs, motion = motion)
             .clip(PaperShapes.card)
-            .sharedBounds(
-                sharedTransitionState = st,
-                tag = "note-${note.id}",
-                shape = PaperShapes.card,
-                scale = 1f,
-            )
     ) {
         // 露出的操作层（右对齐三枚）
         Row(
@@ -158,7 +155,7 @@ fun NoteCard(
                                 },
                             ) { change, amount ->
                                 change.consume()
-                                dragX = (dragX + amount.x).coerceIn(-maxSwipe, 0f)
+                                dragX = (dragX + amount).coerceIn(-maxSwipe, 0f)
                             }
                         },
                 )
@@ -188,7 +185,7 @@ fun NoteCard(
             dragX = target
             val nowRevealed = target < -threshold
             if (nowRevealed && !motion.reduced) {
-                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             revealed = nowRevealed
             settling = false

@@ -80,7 +80,7 @@ fun SealFab(onClick: () -> Unit, motion: MotionPrefs) {
                         colors = listOf(Color(0xFFB0432B), Color(0xFF8E3222)),
                     ),
                 )
-                .clickable(interactionSource = interactionSource) { onClick() }
+                .clickable(interactionSource = interactionSource, indication = null) { onClick() }
                 .graphicsLayer { rotationZ = rotation },
             contentAlignment = Alignment.Center,
         ) {

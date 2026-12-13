@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +42,7 @@ fun UndoBar(notes: List<Note>, motion: MotionPrefs, onUndo: () -> Unit, onDismis
     LaunchedEffect(Unit) {
         rise.animateTo(1f, tween(motion.duration(Motion.SLOW)))
         countdown.animateTo(0f, tween(5000, easing = LinearEasing))
-        delay(60)
+        delay(60L)
         onDismiss()
     }
 
