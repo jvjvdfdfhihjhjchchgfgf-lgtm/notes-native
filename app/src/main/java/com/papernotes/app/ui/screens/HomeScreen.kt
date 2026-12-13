@@ -193,7 +193,7 @@ fun HomeScreen(
                 )
             }
             item {
-                SettingsEntry(motion) { state.showMotionSettings = true }
+                SettingsEntry { state.showMotionSettings = true }
             }
             item { Spacer(Modifier.height(96.dp)) }
         }
