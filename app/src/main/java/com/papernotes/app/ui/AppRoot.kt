@@ -52,8 +52,6 @@ fun AppRoot() {
                 onBack = { state.screen = Screen.Home },
             )
 
-            BackHandler { state.screen = Screen.Home }
-
             is Screen.Editor -> EditorScreen(
                 state = state,
                 noteId = s.id,
@@ -62,23 +60,25 @@ fun AppRoot() {
                 },
             )
 
-            BackHandler {
-                state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
-            }
-
             Screen.Search -> SearchScreen(
                 state = state,
                 onBack = { state.screen = Screen.Home },
             )
 
-            BackHandler { state.screen = Screen.Home }
-
             Screen.Archive -> ArchiveScreen(
                 state = state,
                 onBack = { state.screen = Screen.Home },
             )
+        }
 
-            BackHandler { state.screen = Screen.Home }
+        // 系统返回手势/返回键：沿页面栈回退，而不是退出应用。
+        BackHandler {
+            when (val s = state.screen) {
+                is Screen.Detail -> state.screen = Screen.Home
+                is Screen.Editor -> state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
+                Screen.Search, Screen.Archive -> state.screen = Screen.Home
+                Screen.Home -> Unit
+            }
         }
 
         state.justDeleted.takeIf { it.isNotEmpty() }?.let { deleted ->

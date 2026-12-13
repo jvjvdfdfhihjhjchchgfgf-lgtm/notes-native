@@ -84,7 +84,7 @@ fun HomeScreen(
     ) { padding ->
         LazyColumn(
             state = listState,
-            Modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = Dimens.screenPadding),
