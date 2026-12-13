@@ -6,9 +6,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,11 +35,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,13 +48,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.papernotes.app.data.Note
 import com.papernotes.app.ui.AppState
+import com.papernotes.app.ui.BatchAction
 import com.papernotes.app.ui.components.ArchiveGlyph
 import com.papernotes.app.ui.components.NoteCard
+import com.papernotes.app.ui.components.PinGlyph
 import com.papernotes.app.ui.components.SealMark
+import com.papernotes.app.ui.components.TrashGlyph
 import com.papernotes.app.ui.theme.Dimens
 import com.papernotes.app.ui.theme.LocalMotion
 import com.papernotes.app.ui.theme.Motion
@@ -66,7 +74,9 @@ fun HomeScreen(
     onCreate: () -> Unit,
 ) {
     val motion = LocalMotion.current
-    val pinned = state.notes.filter { it.pinned && !it.archived }
+    val pinnedAll = state.notes.filter { it.pinned && !it.archived }.sortedByDescending { it.updatedAt }
+    val hero = pinnedAll.firstOrNull()
+    val pinnedRest = pinnedAll.drop(1)
     val recent = state.notes.filter { !it.pinned && !it.archived }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.homeScrollIndex)
     DisposableEffect(Unit) {
@@ -75,11 +85,16 @@ fun HomeScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = { com.papernotes.app.ui.components.SealFab(onCreate, motion) },
+        floatingActionButton = {
+            if (!state.selectionMode) com.papernotes.app.ui.components.SealFab(onCreate, motion)
+        },
         topBar = {
             AnimatedContent(state.selectionMode, label = "topbar") { selection ->
-                if (selection) SelectionBar(state) else NormalBar(state)
+                if (selection) SelectionInfoBar(state) else NormalBar()
             }
+        },
+        bottomBar = {
+            if (state.selectionMode) SelectionActionBar(state)
         },
     ) { padding ->
         LazyColumn(
@@ -90,22 +105,60 @@ fun HomeScreen(
                 .padding(horizontal = Dimens.screenPadding),
         ) {
             item { HeaderBlock(onOpenSearch, motion) }
-            pinned.firstOrNull()?.let { note ->
+            if (pinnedAll.isNotEmpty()) {
+                item {
+                    SectionLabel("置顶 · ${pinnedAll.size}", motion, delayMs = 160)
+                }
+            }
+            hero?.let { note ->
                 item {
                     HeroCard(
                         note = note,
                         motion = motion,
                         delayMs = 200,
                         onBounds = { id, rect -> state.cardBounds[id] = rect },
-                        onTap = { state.openDetail(note.id) },
+                        onTap = {
+                            if (state.selectionMode) {
+                                if (note.id in state.selected) state.selected.remove(note.id) else state.selected.add(note.id)
+                                if (state.selected.isEmpty()) state.selectionMode = false
+                            } else state.openDetail(note.id)
+                        },
+                        onLongPress = {
+                            state.selectionMode = true
+                            state.selected.add(note.id)
+                        },
                     )
                 }
+            }
+            itemsIndexed(pinnedRest, key = { _, note -> note.id }) { index, note ->
+                NoteCard(
+                    note = note,
+                    index = index + 1,
+                    motion = motion,
+                    selectionMode = state.selectionMode,
+                    isSelected = note.id in state.selected,
+                    onBounds = { id, rect -> state.cardBounds[id] = rect },
+                    onTap = {
+                        if (state.selectionMode) {
+                            if (note.id in state.selected) state.selected.remove(note.id) else state.selected.add(note.id)
+                            if (state.selected.isEmpty()) state.selectionMode = false
+                        } else state.openDetail(note.id)
+                    },
+                    onLongPress = {
+                        state.selectionMode = true
+                        state.selected.add(note.id)
+                    },
+                    onPin = { state.togglePin(note.id) },
+                    onArchive = { state.archive(note.id) },
+                    onDelete = { state.delete(note.id) },
+                )
+                Spacer(Modifier.height(Dimens.cardGap))
             }
             item {
                 SectionLabel(
                     text = if (recent.isEmpty()) "纸上留白" else "最近",
                     motion = motion,
-                    delayMs = if (pinned.isEmpty()) 160 else 320,
+                    delayMs = if (pinnedAll.isEmpty()) 160 else 320,
                 )
             }
             itemsIndexed(recent, key = { _, note -> note.id }) { index, note ->
@@ -139,81 +192,169 @@ fun HomeScreen(
                     onOpen = onOpenArchive,
                 )
             }
+            item {
+                SettingsEntry(motion) { state.showMotionSettings = true }
+            }
             item { Spacer(Modifier.height(96.dp)) }
         }
     }
+
+    BatchConfirmDialog(state)
 }
 
 @Composable
-private fun NormalBar(state: AppState) {
+private fun NormalBar() {
     Row(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
             .padding(horizontal = Dimens.screenPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             "PAPER · NOTES",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            "动效设置",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clickable { state.showMotionSettings = true },
-        )
     }
 }
 
+/** 多选时顶栏只做信息展示，不放任何需要伸手够的可点元素。 */
 @Composable
-private fun SelectionBar(state: AppState) {
-    val count = state.selected.size
+private fun SelectionInfoBar(state: AppState) {
     Row(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
             .padding(horizontal = Dimens.screenPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            "已选 $count 项",
+            "已选 ${state.selected.size} 篇",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "取消",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable {
-                        state.selectionMode = false
-                        state.selected.clear()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            if (count > 0) {
-                Text(
-                    "删除",
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.error)
-                        .clickable {
-                            val ids = state.selected.toList()
-                            ids.forEach { state.delete(it) }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+    }
+}
+
+/** 底部操作栏：置顶 / 归档 / 删除，全部拇指可达。 */
+@Composable
+private fun SelectionActionBar(state: AppState) {
+    val count = state.selected.size
+    val allPinned = count > 0 && state.selected.all { id ->
+        state.notes.firstOrNull { it.id == id }?.pinned == true
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "取消",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable { state.exitSelection() }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        SelectionAction(
+            label = if (allPinned) "取消置顶" else "置顶",
+            glyph = { PinGlyph(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface) },
+            onClick = { state.pendingAction = BatchAction.Pin },
+        )
+        SelectionAction(
+            label = "归档",
+            glyph = { ArchiveGlyph(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface) },
+            onClick = { state.pendingAction = BatchAction.Archive },
+        )
+        SelectionAction(
+            label = "删除",
+            danger = true,
+            glyph = { TrashGlyph(Modifier.size(22.dp), MaterialTheme.colorScheme.error) },
+            onClick = { state.pendingAction = BatchAction.Delete },
+        )
+    }
+}
+
+@Composable
+private fun SelectionAction(
+    label: String,
+    danger: Boolean = false,
+    glyph: @Composable () -> Unit,
+    onClick: () -> Unit,
+) {
+    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier
+            .width(64.dp)
+            .clip(PaperShapes.button)
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        glyph()
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = color,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun BatchConfirmDialog(state: AppState) {
+    val action = state.pendingAction ?: return
+    val count = state.selected.size
+    val title: String
+    val body: String
+    val confirm: String
+    when (action) {
+        BatchAction.Pin -> {
+            title = "置顶 $count 篇笔记？"
+            body = "置顶后显示在首页顶部。"
+            confirm = "置顶"
+        }
+        BatchAction.Archive -> {
+            title = "归档 $count 篇笔记？"
+            body = "归档后从首页移出，可在归档中找回。"
+            confirm = "归档"
+        }
+        BatchAction.Delete -> {
+            title = "删除 $count 篇笔记？"
+            body = "删除后 5 秒内可撤销。"
+            confirm = "删除"
         }
     }
+    AlertDialog(
+        onDismissRequest = { state.pendingAction = null },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        },
+        text = {
+            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        confirmButton = {
+            TextButton(onClick = { state.applyBatch(action) }) {
+                Text(
+                    confirm,
+                    color = if (action == BatchAction.Delete) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { state.pendingAction = null }) {
+                Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+    )
 }
 
 @Composable
@@ -281,6 +422,7 @@ private fun SearchPill(onSearch: () -> Unit, motion: MotionPrefs) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HeroCard(
     note: Note,
@@ -288,6 +430,7 @@ private fun HeroCard(
     delayMs: Int,
     onBounds: (Long, Rect) -> Unit,
     onTap: () -> Unit,
+    onLongPress: () -> Unit,
 ) {
     Box(
         Modifier
@@ -302,7 +445,12 @@ private fun HeroCard(
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, PaperShapes.hero)
             .paperEntrance(delayMs = delayMs, rise = 48f, motion = motion)
-            .clickable { onTap() }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onTap() },
+                onLongClick = { onLongPress() },
+            )
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -382,6 +530,33 @@ private fun ArchiveEntry(count: Int, motion: MotionPrefs, onOpen: () -> Unit) {
         Text(
             if (count == 0) "空" else count.toString(),
             style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 设置入口：放在列表底部，不再放在右上角。 */
+@Composable
+private fun SettingsEntry(onOpen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .clip(PaperShapes.button)
+            .clickable { onOpen() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            "动效设置",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "›",
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

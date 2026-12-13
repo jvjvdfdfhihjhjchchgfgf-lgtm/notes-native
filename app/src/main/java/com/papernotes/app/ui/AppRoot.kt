@@ -38,63 +38,68 @@ fun AppRoot() {
     val motion = rememberMotionPrefs()
 
     CompositionLocalProvider(LocalMotion provides motion) {
-        when (val s = state.screen) {
-            Screen.Home -> HomeScreen(
-                state = state,
-                onOpenSearch = { state.screen = Screen.Search },
-                onOpenArchive = { state.screen = Screen.Archive },
-                onCreate = { state.screen = Screen.Editor(null) },
-            )
-
-            is Screen.Detail -> NoteDetailScreen(
-                state = state,
-                noteId = s.id,
-                onBack = { state.screen = Screen.Home },
-            )
-
-            is Screen.Editor -> EditorScreen(
-                state = state,
-                noteId = s.id,
-                onBack = {
-                    state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
-                },
-            )
-
-            Screen.Search -> SearchScreen(
-                state = state,
-                onBack = { state.screen = Screen.Home },
-            )
-
-            Screen.Archive -> ArchiveScreen(
-                state = state,
-                onBack = { state.screen = Screen.Home },
-            )
-        }
-
-        // 系统返回手势/返回键：沿页面栈回退，而不是退出应用。
-        BackHandler {
+        Box(Modifier.fillMaxSize()) {
             when (val s = state.screen) {
-                is Screen.Detail -> state.screen = Screen.Home
-                is Screen.Editor -> state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
-                Screen.Search, Screen.Archive -> state.screen = Screen.Home
-                Screen.Home -> Unit
+                Screen.Home -> HomeScreen(
+                    state = state,
+                    onOpenSearch = { state.screen = Screen.Search },
+                    onOpenArchive = { state.screen = Screen.Archive },
+                    onCreate = { state.screen = Screen.Editor(null) },
+                )
+
+                is Screen.Detail -> NoteDetailScreen(
+                    state = state,
+                    noteId = s.id,
+                    onBack = { state.screen = Screen.Home },
+                )
+
+                is Screen.Editor -> EditorScreen(
+                    state = state,
+                    noteId = s.id,
+                    onBack = {
+                        state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
+                    },
+                )
+
+                Screen.Search -> SearchScreen(
+                    state = state,
+                    onBack = { state.screen = Screen.Home },
+                )
+
+                Screen.Archive -> ArchiveScreen(
+                    state = state,
+                    onBack = { state.screen = Screen.Home },
+                )
             }
-        }
 
-        state.justDeleted.takeIf { it.isNotEmpty() }?.let { deleted ->
-            UndoBar(
-                notes = deleted,
-                motion = motion,
-                onUndo = { state.undoDelete() },
-                onDismiss = { state.dismissUndo() },
-            )
-        }
+            // 系统返回手势/返回键：多选时先退出多选，其余沿页面栈回退。
+            BackHandler {
+                when (val s = state.screen) {
+                    is Screen.Detail -> state.screen = Screen.Home
+                    is Screen.Editor -> state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
+                    Screen.Search, Screen.Archive -> state.screen = Screen.Home
+                    Screen.Home -> if (state.selectionMode) state.exitSelection() else Unit
+                }
+            }
 
-        if (state.showMotionSettings) {
-            MotionSettingsDialog(
-                motion = motion,
-                onDismiss = { state.showMotionSettings = false },
-            )
+            // 撤销提示：屏幕正中，拇指可达。
+            state.justDeleted.takeIf { it.isNotEmpty() }?.let { deleted ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    UndoBar(
+                        notes = deleted,
+                        motion = motion,
+                        onUndo = { state.undoDelete() },
+                        onDismiss = { state.dismissUndo() },
+                    )
+                }
+            }
+
+            if (state.showMotionSettings) {
+                MotionSettingsDialog(
+                    motion = motion,
+                    onDismiss = { state.showMotionSettings = false },
+                )
+            }
         }
     }
 }

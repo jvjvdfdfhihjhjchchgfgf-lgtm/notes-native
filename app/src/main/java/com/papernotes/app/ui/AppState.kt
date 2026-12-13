@@ -17,6 +17,9 @@ sealed interface Screen {
     data object Archive : Screen
 }
 
+/** 批量操作类型，先弹确认再执行。 */
+enum class BatchAction { Pin, Archive, Delete }
+
 /** 应用状态机 + 内存数据源。0.4.0 会换成 ViewModel + Room Flow。 */
 class AppState {
     var screen: Screen by mutableStateOf(Screen.Home)
@@ -25,6 +28,9 @@ class AppState {
     val selected = mutableStateListOf<Long>()
     var justDeleted: List<Note> by mutableStateOf(emptyList())
     var showMotionSettings: Boolean by mutableStateOf(false)
+
+    /** 批量操作的待确认动作；非空时显示确认弹窗。 */
+    var pendingAction: BatchAction? by mutableStateOf(null)
 
     /** 首页离开时的滚动位置，返回时恢复。 */
     var homeScrollIndex by mutableStateOf(0)
@@ -74,4 +80,48 @@ class AppState {
     }
 
     fun noteById(id: Long): Note? = notes.firstOrNull { it.id == id }
+
+    fun exitSelection() {
+        selectionMode = false
+        selected.clear()
+    }
+
+    fun pinSelected() {
+        val ids = selected.toList()
+        if (ids.isEmpty()) return
+        val allPinned = ids.all { id -> notes.firstOrNull { it.id == id }?.pinned == true }
+        for (i in notes.indices) {
+            val n = notes[i]
+            if (n.id in ids) notes[i] = n.copy(pinned = !allPinned)
+        }
+        exitSelection()
+    }
+
+    fun archiveSelected() {
+        val ids = selected.toList()
+        if (ids.isEmpty()) return
+        for (i in notes.indices) {
+            val n = notes[i]
+            if (n.id in ids) notes[i] = n.copy(archived = true)
+        }
+        exitSelection()
+    }
+
+    fun deleteSelected() {
+        val ids = selected.toSet()
+        val removed = notes.filter { it.id in ids }
+        if (removed.isEmpty()) return
+        notes.removeAll { it.id in ids }
+        justDeleted = (justDeleted + removed).takeLast(8)
+        exitSelection()
+    }
+
+    fun applyBatch(action: BatchAction) {
+        when (action) {
+            BatchAction.Pin -> pinSelected()
+            BatchAction.Archive -> archiveSelected()
+            BatchAction.Delete -> deleteSelected()
+        }
+        pendingAction = null
+    }
 }
