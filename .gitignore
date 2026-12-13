@@ -10,3 +10,7 @@ captures/
 *.jks
 *.keystore
 *.p12
+dist/
+release-dist/
+*.apk
+*.aab
