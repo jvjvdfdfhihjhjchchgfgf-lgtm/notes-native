@@ -37,8 +37,11 @@ object Motion {
     val LINEAR = LinearEasing
 }
 
-/** 动效偏好：读系统动画缩放 + 应用内「减少动效」开关。 */
-class MotionPrefs(var scale: Float, var reduced: Boolean) {
+/** 动效偏好：读系统动画缩放 + 应用内「减少动效」开关（可观察，切换后立即生效）。 */
+class MotionPrefs(scale: Float, reduced: Boolean) {
+    var scale by mutableStateOf(scale)
+    var reduced by mutableStateOf(reduced)
+
     fun duration(base: Int): Int =
         if (reduced || scale <= 0f) 0 else (base * scale).toInt().coerceAtLeast(1)
 }

@@ -28,7 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -108,10 +108,10 @@ fun HomeScreen(
                     delayMs = if (pinned.isEmpty()) 160 else 320,
                 )
             }
-            items(recent, key = { it.id }) { note ->
+            itemsIndexed(recent, key = { _, note -> note.id }) { index, note ->
                 NoteCard(
                     note = note,
-                    index = recent.indexOf(note),
+                    index = index,
                     motion = motion,
                     selectionMode = state.selectionMode,
                     isSelected = note.id in state.selected,

@@ -55,7 +55,7 @@ fun NoteDetailScreen(
 ) {
     val motion = LocalMotion.current
     val note = state.noteById(noteId) ?: return
-    val paragraphs = note.body.split("\n").filter { it.isNotBlank() }
+    val paragraphs = remember(noteId) { note.body.split("\n").filter { it.isNotBlank() } }
     val source = state.cardBounds[noteId]
     val morph = remember { Animatable(if (source != null) 0f else 1f) }
     val surfaceColor = MaterialTheme.colorScheme.surface
