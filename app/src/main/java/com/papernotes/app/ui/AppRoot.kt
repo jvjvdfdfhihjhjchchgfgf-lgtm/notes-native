@@ -1,5 +1,6 @@
 package com.papernotes.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,8 @@ fun AppRoot() {
                 onBack = { state.screen = Screen.Home },
             )
 
+            BackHandler { state.screen = Screen.Home }
+
             is Screen.Editor -> EditorScreen(
                 state = state,
                 noteId = s.id,
@@ -59,15 +62,23 @@ fun AppRoot() {
                 },
             )
 
+            BackHandler {
+                state.screen = if (s.id != null) Screen.Detail(s.id) else Screen.Home
+            }
+
             Screen.Search -> SearchScreen(
                 state = state,
                 onBack = { state.screen = Screen.Home },
             )
 
+            BackHandler { state.screen = Screen.Home }
+
             Screen.Archive -> ArchiveScreen(
                 state = state,
                 onBack = { state.screen = Screen.Home },
             )
+
+            BackHandler { state.screen = Screen.Home }
         }
 
         state.justDeleted.takeIf { it.isNotEmpty() }?.let { deleted ->

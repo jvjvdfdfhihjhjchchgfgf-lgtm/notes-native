@@ -26,6 +26,9 @@ class AppState {
     var justDeleted: List<Note> by mutableStateOf(emptyList())
     var showMotionSettings: Boolean by mutableStateOf(false)
 
+    /** 首页离开时的滚动位置，返回时恢复。 */
+    var homeScrollIndex by mutableStateOf(0)
+
     /** 卡片在窗口内的位置，供详情页做纸张 morph（自实现，替代共享元素 API）。 */
     val cardBounds = mutableStateMapOf<Long, Rect>()
 
