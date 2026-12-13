@@ -33,14 +33,64 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check signing secrets
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Require signing secrets for tags
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.enabled != 'true' }}
+        run: |
+          echo "Tagged releases require ANDROID_KEYSTORE_BASE64 and signing secrets." >&2
+          exit 1
+
+      - name: Prepare signing key
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+
       - name: Build debug APK
+        if: steps.signing.outputs.enabled != 'true'
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload debug APK
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/paper-notes-${GITHUB_REF_NAME}.apk"
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/paper-notes-${GITHUB_REF_NAME}-debug.apk"
+          fi
+          ls -lh dist
+
+      - name: Verify release signature
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" verify --print-certs dist/*.apk
+
+      - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: paper-notes-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: paper-notes-apk
+          path: dist/*.apk
           retention-days: 7
           if-no-files-found: error
 
@@ -48,5 +98,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: app/build/outputs/apk/debug/*.apk
+          files: dist/*.apk
           generate_release_notes: true
