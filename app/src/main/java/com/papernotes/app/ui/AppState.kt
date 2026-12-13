@@ -1,0 +1,70 @@
+package com.papernotes.app.ui
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.papernotes.app.data.FakeNotes
+import com.papernotes.app.data.Note
+
+sealed interface Screen {
+    data object Home : Screen
+    data class Detail(val id: Long) : Screen
+    data class Editor(val id: Long?) : Screen
+    data object Search : Screen
+    data object Archive : Screen
+}
+
+/** 应用状态机 + 内存数据源。0.4.0 会换成 ViewModel + Room Flow。 */
+class AppState {
+    var screen: Screen by mutableStateOf(Screen.Home)
+    val notes = mutableStateListOf<Note>().apply { addAll(FakeNotes.all) }
+    var selectionMode: Boolean by mutableStateOf(false) = false
+    val selected = mutableStateSetOf<Long>()
+    var justDeleted: List<Note> by mutableStateOf(emptyList())
+    var showMotionSettings: Boolean by mutableStateOf(false) = false
+
+    fun openDetail(id: Long) { screen = Screen.Detail(id) }
+
+    fun delete(id: Long) {
+        val note = notes.firstOrNull { it.id == id } ?: return
+        notes.remove(note)
+        justDeleted = (justDeleted + note).takeLast(8)
+        selectionMode = false
+        selected.clear()
+        screen = Screen.Home
+    }
+
+    fun undoDelete() {
+        notes.addAll(0, justDeleted)
+        justDeleted = emptyList()
+    }
+
+    fun dismissUndo() {
+        justDeleted = emptyList()
+    }
+
+    fun archive(id: Long) {
+        val i = notes.indexOfFirst { it.id == id }
+        if (i >= 0) notes[i] = notes[i].copy(archived = true)
+    }
+
+    fun togglePin(id: Long) {
+        val i = notes.indexOfFirst { it.id == id }
+        if (i >= 0) notes[i] = notes[i].copy(pinned = !notes[i].pinned)
+    }
+
+    fun saveNote(title: String, body: String, pinned: Boolean, archived: Boolean, id: Long?) {
+        if (id == null) {
+            val newId = (notes.maxOfOrNull { it.id } ?: 0L) + 1
+            notes.add(0, Note(newId, title.ifBlank { "无题" }, body, pinned, archived, System.currentTimeMillis(), System.currentTimeMillis()))
+        } else {
+            val i = notes.indexOfFirst { it.id == id }
+            if (i >= 0) notes[i] = notes[i].copy(title = title.ifBlank { "无题" }, body = body, pinned = pinned, archived = archived, updatedAt = System.currentTimeMillis())
+        }
+        screen = Screen.Detail(id ?: notes.first().id)
+    }
+
+    fun noteById(id: Long): Note? = notes.firstOrNull { it.id == id }
+}
