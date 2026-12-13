@@ -3,7 +3,6 @@ package com.papernotes.app.ui
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
@@ -23,7 +22,7 @@ class AppState {
     var screen: Screen by mutableStateOf(Screen.Home)
     val notes = mutableStateListOf<Note>().apply { addAll(FakeNotes.all) }
     var selectionMode: Boolean by mutableStateOf(false)
-    val selected = mutableStateSetOf<Long>()
+    val selected = mutableStateListOf<Long>()
     var justDeleted: List<Note> by mutableStateOf(emptyList())
     var showMotionSettings: Boolean by mutableStateOf(false)
 

@@ -33,7 +33,7 @@ object Motion {
 
     val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val GENTLE = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-    val SPRING = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    val SPRING = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
     val LINEAR = LinearEasing
 }
 
@@ -80,7 +80,7 @@ fun Modifier.paperEntrance(
     val anim = remember { Animatable(0f) }
     LaunchedEffect(delayMs) {
         if (delayMs > 0 && !motion.reduced) delay(delayMs.toLong())
-        anim.animateTo(1f, tween(duration(motionSpec = motion, base = duration)))
+        anim.animateTo(1f, tween(duration, easing = Motion.GENTLE))
     }
     val p = anim.value
     graphicsLayer {
@@ -89,9 +89,6 @@ fun Modifier.paperEntrance(
         rotationZ = (1f - p) * rotateDeg
     }
 }
-
-private fun tween(motionSpec: MotionPrefs, base: Int) =
-    tween(base.coerceAtLeast(0), easing = Motion.GENTLE)
 
 /** 状态驱动的缩放（多选、归档等），减少动效时瞬时切换。 */
 @Composable

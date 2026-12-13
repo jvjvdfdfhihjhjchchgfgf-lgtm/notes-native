@@ -281,7 +281,11 @@ private fun HeroCard(
         Modifier
             .fillMaxWidth()
             .padding(bottom = Dimens.cardGap)
-            .onGloballyPositioned { onBounds(note.id, it.boundsInWindow()) }
+            .onGloballyPositioned {
+                val s = it.size
+                val p = it.position
+                onBounds(note.id, Rect(p.x, p.y, p.x + s.width, p.y + s.height))
+            }
             .clip(PaperShapes.hero)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, PaperShapes.hero)

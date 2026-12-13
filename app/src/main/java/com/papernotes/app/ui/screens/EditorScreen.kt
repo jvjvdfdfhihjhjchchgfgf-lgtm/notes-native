@@ -35,10 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -255,7 +253,7 @@ private fun CheckPath(modifier: Modifier, color: Color, progress: Float) {
             lineTo(size.width * 0.42f, size.height * 0.76f)
             lineTo(size.width * 0.84f, size.height * 0.28f)
         }
-        val pm = PathMeasure(path, false)
+        val pm = android.graphics.PathMeasure(path, false)
         val seg = Path()
         pm.getSegment(0f, pm.length * progress.coerceIn(0f, 1f), seg, true)
         drawIntoCanvas { canvas ->

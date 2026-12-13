@@ -93,11 +93,33 @@ fun NoteCard(
     val maxSwipe = remember { with(density) { 216.dp.toPx() } }
     val threshold = maxSwipe * 0.4f
 
+    fun settleTo(target: Float) {
+        scope.launch {
+            settling = true
+            settleAnim.snapTo(dragX)
+            settleAnim.animateTo(
+                target,
+                spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            )
+            dragX = target
+            val nowRevealed = target < -threshold
+            if (nowRevealed && !motion.reduced) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            revealed = nowRevealed
+            settling = false
+        }
+    }
+
     Box(
         Modifier
             .fillMaxWidth()
             .height(104.dp)
-            .onGloballyPositioned { onBounds(note.id, it.boundsInWindow()) }
+            .onGloballyPositioned {
+                val s = it.size
+                val p = it.position
+                onBounds(note.id, Rect(p.x, p.y, p.x + s.width, p.y + s.height))
+            }
             .paperEntrance(delayMs = index * Dimens.staggerMs, motion = motion)
             .clip(PaperShapes.card)
     ) {
@@ -171,24 +193,6 @@ fun NoteCard(
             contentAlignment = Alignment.CenterStart,
         ) {
             CardContent(note, ink, muted, accent, selectionMode, isSelected)
-        }
-    }
-
-    fun settleTo(target: Float) {
-        scope.launch {
-            settling = true
-            settleAnim.snapTo(dragX)
-            settleAnim.animateTo(
-                target,
-                spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-            )
-            dragX = target
-            val nowRevealed = target < -threshold
-            if (nowRevealed && !motion.reduced) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
-            revealed = nowRevealed
-            settling = false
         }
     }
 }
