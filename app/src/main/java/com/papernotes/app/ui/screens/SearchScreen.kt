@@ -25,10 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.papernotes.app.data.Note
 import com.papernotes.app.ui.AppState
@@ -146,16 +145,18 @@ private fun SearchResultRow(note: com.papernotes.app.data.Note, query: String, o
     }
 }
 
-private fun highlightSpans(text: String, query: String, accent: Color) = buildAnnotatedString {
+private fun highlightSpans(text: String, query: String, accent: Color): AnnotatedString {
+    val b = AnnotatedString.Builder()
     var i = text.indexOf(query)
     var rest = text
     while (i >= 0) {
-        addString(rest.substring(0, i))
-        withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) {
-            addString(query)
-        }
+        b.append(rest.substring(0, i))
+        val start = b.length
+        b.append(query)
+        b.addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold), start, b.length)
         rest = rest.substring(i + query.length)
         i = rest.indexOf(query)
     }
-    addString(rest)
+    b.append(rest)
+    return b.toAnnotatedString()
 }

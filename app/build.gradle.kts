@@ -64,15 +64,6 @@ android {
     }
 }
 
-tasks.register("printComposeVersions") {
-    doLast {
-        configurations.getByName("releaseRuntimeClasspath").incoming.resolutionResult.allComponents
-            .filter { it.moduleVersion != null }
-            .filter { it.moduleVersion!!.group.startsWith("androidx.compose") }
-            .forEach { println("RESOLVED: ${it.moduleVersion!!.group}:${it.moduleVersion!!.name}:${it.moduleVersion!!.version}") }
-    }
-}
-
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)

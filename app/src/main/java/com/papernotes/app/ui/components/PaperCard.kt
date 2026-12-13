@@ -115,9 +115,9 @@ fun NoteCard(
         Modifier
             .fillMaxWidth()
             .height(104.dp)
-            .onGloballyPositioned {
-                val s = it.size
-                val p = it.position
+            .onGloballyPositioned { coords ->
+                val s = coords.size
+                val p = coords.positionInWindow()
                 onBounds(note.id, Rect(p.x, p.y, p.x + s.width, p.y + s.height))
             }
             .paperEntrance(delayMs = index * Dimens.staggerMs, motion = motion)

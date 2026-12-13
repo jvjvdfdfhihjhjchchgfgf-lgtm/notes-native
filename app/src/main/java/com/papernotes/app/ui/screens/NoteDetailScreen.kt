@@ -114,7 +114,7 @@ fun NoteDetailScreen(
                 val anim = remember { Animatable(0f) }
                 LaunchedEffect(noteId, i) {
                     if (!motion.reduced) {
-                        delay(i * 70)
+                        delay((i * 70).toLong())
                         anim.animateTo(1f, tween(motion.duration(Motion.SLOW)))
                     } else anim.snapTo(1f)
                 }

@@ -248,20 +248,20 @@ private fun SaveSeal(
 @Composable
 private fun CheckPath(modifier: Modifier, color: Color, progress: Float) {
     androidx.compose.foundation.Canvas(modifier) {
-        val path = Path().apply {
+        val path = android.graphics.Path().apply {
             moveTo(size.width * 0.18f, size.height * 0.52f)
             lineTo(size.width * 0.42f, size.height * 0.76f)
             lineTo(size.width * 0.84f, size.height * 0.28f)
         }
         val pm = android.graphics.PathMeasure(path, false)
-        val seg = Path()
+        val seg = android.graphics.Path()
         pm.getSegment(0f, pm.length * progress.coerceIn(0f, 1f), seg, true)
         drawIntoCanvas { canvas ->
             val paint = android.graphics.Paint().apply {
                 style = android.graphics.Paint.Style.STROKE
                 strokeWidth = 3.5.dp.toPx()
                 strokeCap = android.graphics.Paint.Cap.ROUND
-                this.color = color.toArgb()
+                color = color.toArgb()
             }
             canvas.drawPath(seg, paint)
         }
@@ -291,7 +291,7 @@ private fun BackButton(onBack: () -> Unit, motion: MotionPrefs) {
 }
 
 @Composable
-private fun paperFieldColors() = androidx.compose.material3.outlinedTextFieldColors(
+private fun paperFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MaterialTheme.colorScheme.outline,
     unfocusedBorderColor = MaterialTheme.colorScheme.outline,
     cursorColor = MaterialTheme.colorScheme.primary,

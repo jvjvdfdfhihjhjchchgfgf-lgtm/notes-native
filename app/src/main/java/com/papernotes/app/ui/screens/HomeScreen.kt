@@ -281,9 +281,9 @@ private fun HeroCard(
         Modifier
             .fillMaxWidth()
             .padding(bottom = Dimens.cardGap)
-            .onGloballyPositioned {
-                val s = it.size
-                val p = it.position
+            .onGloballyPositioned { coords ->
+                val s = coords.size
+                val p = coords.positionInWindow()
                 onBounds(note.id, Rect(p.x, p.y, p.x + s.width, p.y + s.height))
             }
             .clip(PaperShapes.hero)
