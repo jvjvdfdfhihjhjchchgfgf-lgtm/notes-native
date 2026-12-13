@@ -63,7 +63,7 @@ fun ArchiveScreen(state: AppState, onBack: () -> Unit) {
                             .clip(PaperShapes.card)
                             .background(MaterialTheme.colorScheme.surface)
                             .border(1.dp, MaterialTheme.colorScheme.outline, PaperShapes.card)
-                            .clickable { state.togglePin(note.id) }
+                            .clickable { state.openDetail(note.id) }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -88,6 +88,16 @@ fun ArchiveScreen(state: AppState, onBack: () -> Unit) {
                             note.dateText,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "恢复",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(start = 12.dp)
+                                .clip(PaperShapes.pill)
+                                .clickable { state.unarchive(note.id) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                     Spacer(Modifier.height(8.dp))

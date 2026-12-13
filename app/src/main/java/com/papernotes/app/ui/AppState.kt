@@ -1,13 +1,19 @@
 package com.papernotes.app.ui
 
+import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
-import com.papernotes.app.data.FakeNotes
 import com.papernotes.app.data.Note
+import com.papernotes.app.data.NotesRepository
+import com.papernotes.app.data.db.PaperNotesDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
@@ -20,10 +26,13 @@ sealed interface Screen {
 /** 批量操作类型，先弹确认再执行。 */
 enum class BatchAction { Pin, Archive, Delete }
 
-/** 应用状态机 + 内存数据源。0.4.0 会换成 ViewModel + Room Flow。 */
-class AppState {
+/** UI 状态机 + Room 仓库。0.4.0 起数据落盘，Flow 驱动列表。 */
+class AppState(context: Context) {
+    private val repo = NotesRepository(PaperNotesDatabase.get(context).noteDao())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     var screen: Screen by mutableStateOf(Screen.Home)
-    val notes = mutableStateListOf<Note>().apply { addAll(FakeNotes.all) }
+    val notes = mutableStateListOf<Note>()
     var selectionMode: Boolean by mutableStateOf(false)
     val selected = mutableStateListOf<Long>()
     var justDeleted: List<Note> by mutableStateOf(emptyList())
@@ -38,11 +47,21 @@ class AppState {
     /** 卡片在窗口内的位置，供详情页做纸张 morph（自实现，替代共享元素 API）。 */
     val cardBounds = mutableStateMapOf<Long, Rect>()
 
+    init {
+        scope.launch {
+            repo.seedIfEmpty()
+            repo.observeNotes().collect { list ->
+                notes.clear()
+                notes.addAll(list)
+            }
+        }
+    }
+
     fun openDetail(id: Long) { screen = Screen.Detail(id) }
 
     fun delete(id: Long) {
         val note = notes.firstOrNull { it.id == id } ?: return
-        notes.remove(note)
+        scope.launch { repo.delete(id) }
         justDeleted = (justDeleted + note).takeLast(8)
         selectionMode = false
         selected.clear()
@@ -50,8 +69,10 @@ class AppState {
     }
 
     fun undoDelete() {
-        notes.addAll(0, justDeleted)
+        val restore = justDeleted
+        if (restore.isEmpty()) return
         justDeleted = emptyList()
+        scope.launch { repo.insertAll(restore) }
     }
 
     fun dismissUndo() {
@@ -59,24 +80,55 @@ class AppState {
     }
 
     fun archive(id: Long) {
-        val i = notes.indexOfFirst { it.id == id }
-        if (i >= 0) notes[i] = notes[i].copy(archived = true)
+        scope.launch { repo.setArchived(listOf(id), true) }
+    }
+
+    fun unarchive(id: Long) {
+        scope.launch { repo.setArchived(listOf(id), false) }
     }
 
     fun togglePin(id: Long) {
-        val i = notes.indexOfFirst { it.id == id }
-        if (i >= 0) notes[i] = notes[i].copy(pinned = !notes[i].pinned)
+        val note = notes.firstOrNull { it.id == id } ?: return
+        scope.launch { repo.setPinned(listOf(id), !note.pinned) }
     }
 
+    /** 编辑器显式保存：新建后跳转详情，编辑后留在详情。 */
     fun saveNote(title: String, body: String, pinned: Boolean, archived: Boolean, id: Long?) {
+        val now = System.currentTimeMillis()
+        val cleanTitle = title.ifBlank { "无题" }
         if (id == null) {
-            val newId = (notes.maxOfOrNull { it.id } ?: 0L) + 1
-            notes.add(0, Note(newId, title.ifBlank { "无题" }, body, pinned, archived, System.currentTimeMillis(), System.currentTimeMillis()))
+            val note = Note(0, cleanTitle, body, pinned, archived, now, now)
+            scope.launch {
+                val newId = repo.insert(note)
+                screen = Screen.Detail(newId)
+            }
         } else {
-            val i = notes.indexOfFirst { it.id == id }
-            if (i >= 0) notes[i] = notes[i].copy(title = title.ifBlank { "无题" }, body = body, pinned = pinned, archived = archived, updatedAt = System.currentTimeMillis())
+            val existing = notes.firstOrNull { it.id == id } ?: return
+            val updated = existing.copy(
+                title = cleanTitle,
+                body = body,
+                pinned = pinned,
+                archived = archived,
+                updatedAt = now,
+            )
+            scope.launch {
+                repo.update(updated)
+                screen = Screen.Detail(id)
+            }
         }
-        screen = Screen.Detail(id ?: notes.first().id)
+    }
+
+    /** 自动保存：只更新内容，不跳转页面。 */
+    fun updateNote(id: Long, title: String, body: String, pinned: Boolean, archived: Boolean) {
+        val existing = notes.firstOrNull { it.id == id } ?: return
+        val updated = existing.copy(
+            title = title.ifBlank { "无题" },
+            body = body,
+            pinned = pinned,
+            archived = archived,
+            updatedAt = System.currentTimeMillis(),
+        )
+        scope.launch { repo.update(updated) }
     }
 
     fun noteById(id: Long): Note? = notes.firstOrNull { it.id == id }
@@ -90,28 +142,22 @@ class AppState {
         val ids = selected.toList()
         if (ids.isEmpty()) return
         val allPinned = ids.all { id -> notes.firstOrNull { it.id == id }?.pinned == true }
-        for (i in notes.indices) {
-            val n = notes[i]
-            if (n.id in ids) notes[i] = n.copy(pinned = !allPinned)
-        }
+        scope.launch { repo.setPinned(ids, !allPinned) }
         exitSelection()
     }
 
     fun archiveSelected() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
-        for (i in notes.indices) {
-            val n = notes[i]
-            if (n.id in ids) notes[i] = n.copy(archived = true)
-        }
+        scope.launch { repo.setArchived(ids, true) }
         exitSelection()
     }
 
     fun deleteSelected() {
-        val ids = selected.toSet()
+        val ids = selected.toList()
         val removed = notes.filter { it.id in ids }
         if (removed.isEmpty()) return
-        notes.removeAll { it.id in ids }
+        scope.launch { repo.deleteByIds(ids) }
         justDeleted = (justDeleted + removed).takeLast(8)
         exitSelection()
     }

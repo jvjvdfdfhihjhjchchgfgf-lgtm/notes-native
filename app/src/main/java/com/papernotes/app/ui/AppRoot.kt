@@ -34,7 +34,8 @@ import com.papernotes.app.ui.theme.rememberMotionPrefs
 /** 应用根：屏幕状态机 + 撤销条 + 动效设置。 */
 @Composable
 fun AppRoot() {
-    val state = remember { AppState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val state = remember { AppState(context) }
     val motion = rememberMotionPrefs()
 
     CompositionLocalProvider(LocalMotion provides motion) {

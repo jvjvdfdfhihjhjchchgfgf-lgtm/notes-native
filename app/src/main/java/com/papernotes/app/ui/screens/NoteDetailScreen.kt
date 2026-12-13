@@ -188,7 +188,7 @@ private fun ActionRow(note: Note, state: AppState, onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             icon = { ArchiveGlyph(Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant) },
             onClick = {
-                state.archive(note.id)
+                if (note.archived) state.unarchive(note.id) else state.archive(note.id)
                 onBack()
             },
         )

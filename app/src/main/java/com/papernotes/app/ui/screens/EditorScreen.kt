@@ -66,6 +66,19 @@ fun EditorScreen(
     var archived by remember { mutableStateOf(existing?.archived ?: false) }
     var saved by remember { mutableStateOf(false) }
 
+    // 自动保存：编辑已有笔记时，停止输入 700ms 后静默落盘。
+    LaunchedEffect(noteId, title, body, pinned, archived) {
+        val id = noteId ?: return@LaunchedEffect
+        delay(700)
+        val current = state.noteById(id) ?: return@LaunchedEffect
+        if (title == current.title && body == current.body &&
+            pinned == current.pinned && archived == current.archived
+        ) {
+            return@LaunchedEffect
+        }
+        state.updateNote(id, title, body, pinned, archived)
+    }
+
     Column(
         Modifier.fillMaxSize().padding(horizontal = Dimens.screenPadding),
     ) {
