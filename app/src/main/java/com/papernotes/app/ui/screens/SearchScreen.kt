@@ -132,7 +132,7 @@ private fun SearchResultRow(note: com.papernotes.app.data.Note, query: String, o
             .padding(16.dp),
     ) {
         Text(
-            if (highlight) highlightSpans(note.title, query, MaterialTheme.colorScheme.primary) else note.title,
+            highlightSpans(note.title, query, MaterialTheme.colorScheme.primary),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )

@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -248,22 +248,19 @@ private fun SaveSeal(
 @Composable
 private fun CheckPath(modifier: Modifier, color: Color, progress: Float) {
     androidx.compose.foundation.Canvas(modifier) {
-        val path = android.graphics.Path().apply {
-            moveTo(size.width * 0.18f, size.height * 0.52f)
-            lineTo(size.width * 0.42f, size.height * 0.76f)
-            lineTo(size.width * 0.84f, size.height * 0.28f)
+        val w = size.width
+        val h = size.height
+        val p1 = Offset(w * 0.18f, h * 0.52f)
+        val p2 = Offset(w * 0.42f, h * 0.76f)
+        val p3 = Offset(w * 0.84f, h * 0.28f)
+        val stroke = 3.5.dp.toPx()
+        if (progress > 0.05f) {
+            val t1 = ((progress - 0.05f) / 0.45f).coerceIn(0f, 1f)
+            drawLine(color, p1, p1 + (p2 - p1) * t1, strokeWidth = stroke, cap = StrokeCap.Round)
         }
-        val pm = android.graphics.PathMeasure(path, false)
-        val seg = android.graphics.Path()
-        pm.getSegment(0f, pm.length * progress.coerceIn(0f, 1f), seg, true)
-        drawIntoCanvas { canvas ->
-            val paint = android.graphics.Paint().apply {
-                style = android.graphics.Paint.Style.STROKE
-                strokeWidth = 3.5.dp.toPx()
-                strokeCap = android.graphics.Paint.Cap.ROUND
-                color = color.toArgb()
-            }
-            canvas.drawPath(seg, paint)
+        if (progress > 0.5f) {
+            val t2 = ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f)
+            drawLine(color, p2, p2 + (p3 - p2) * t2, strokeWidth = stroke, cap = StrokeCap.Round)
         }
     }
 }

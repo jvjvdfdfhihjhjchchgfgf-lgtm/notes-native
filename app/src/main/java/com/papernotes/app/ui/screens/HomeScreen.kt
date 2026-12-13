@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -283,7 +284,7 @@ private fun HeroCard(
             .padding(bottom = Dimens.cardGap)
             .onGloballyPositioned { coords ->
                 val s = coords.size
-                val p = coords.positionInWindow()
+                val p = coords.localToWindow(Offset.Zero)
                 onBounds(note.id, Rect(p.x, p.y, p.x + s.width, p.y + s.height))
             }
             .clip(PaperShapes.hero)
